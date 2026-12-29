@@ -1,0 +1,35 @@
+name: GitHub Actions Security Audit (zizmor)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - ".github/**"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - ".github/**"
+
+permissions: {}
+
+concurrency:
+  group: zizmor-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zizmor:
+    name: Static CI/CD Security Audit
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository (SHA-pinned v7.0.1)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install uv (SHA-pinned v5.4.2)
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+
+      - name: Audit workflows and Dependabot config with zizmor
+        run: uvx zizmor==1.33.1 --offline --persona pedantic --min-severity low .github/

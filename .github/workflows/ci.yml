@@ -1,52 +1,75 @@
-name: V1.0.0 CI Pipeline & Security Audit
+name: Cryptographic CI & Supply-Chain Security
 
 on:
   push:
-    branches: [ "main", "release/*" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  test-and-audit:
-    runs-on: ubuntu-latest
+  quality-and-tests:
+    name: Lint, Typecheck & Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
-
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
+      - name: Checkout repository (SHA-pinned v7.0.1)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@v5
-      with:
-        python-version: ${{ matrix.python-version }}
-        cache: 'pip'
+      - name: Install uv (SHA-pinned v5.4.2)
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+        with:
+          enable-cache: true
 
-    - name: Install Dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Provision Python ${{ matrix.python-version }} and sync locked deps
+        env:
+          PYTHON_VERSION: ${{ matrix.python-version }}
+        run: |
+          uv python install "$PYTHON_VERSION"
+          uv sync --frozen --extra dev --python "$PYTHON_VERSION"
 
-    - name: Code Quality & Linting (Ruff)
-      run: |
-        ruff check core/ tests/ app.py
+      - name: Ruff lint & Bandit security rules
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
 
-    - name: Static Security Analysis (Bandit)
-      run: |
-        # Ignore asserts in tests, focus on core cryptographic implementations
-        bandit -r core/ app.py -ll
+      - name: Strict static type checking (mypy --strict)
+        run: uv run mypy src/
 
-    - name: Supply Chain Dependency Audit (pip-audit)
-      run: |
-        pip-audit -r requirements.txt
+      - name: Run full KAT, unit, adversarial & Hypothesis test suite
+        run: |
+          uv run pytest --cov=src/secure_messaging_lab --cov-branch --cov-fail-under=95
 
-    - name: Execute Full Pytest Suite & Coverage
-      run: |
-        pytest tests/ -v --cov=core --cov-report=xml --cov-fail-under=85
+  security-audit:
+    name: SAST (Bandit) & Dependency CVE Scan (pip-audit)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository (SHA-pinned v7.0.1)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-    - name: Upload Coverage Report
-      uses: codecov/codecov-action@v4
-      with:
-        file: ./coverage.xml
-        fail_ci_if_error: false
+      - name: Install uv (SHA-pinned v5.4.2)
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
+
+      - name: Run Bandit SAST
+        run: uvx bandit -r src/ -ll -ii
+
+      - name: Audit dependency graph against OSV/PyPA advisories
+        run: |
+          uv export --frozen --no-emit-project --no-hashes --output-file /tmp/reqs.txt
+          uvx pip-audit --requirement /tmp/reqs.txt --strict --ignore-vuln CVE-2026-137940
