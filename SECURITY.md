@@ -1,17 +1,22 @@
-# Security Policy and Limitations (v1.0.0)
+# Security Policy
 
 ## Supported Versions
-Only the latest release (`v1.0.0`) receives security updates.
+
+| Version | Supported | Security Standard Baseline |
+| --- | --- | --- |
+| `2.x` | Yes | PyCA `cryptography >= 47.0.0`, OWASP Argon2id, Signal DR §3, STREAM AEAD |
+| `1.x` | No | Legacy `core/` layout; upgrade to `2.0.0` |
+
+## Threat Model
+
+### In-Scope Adversaries
+- **Active Network Attacker (Dolev-Yao):** Eavesdropping, packet injection, replay, reordering, truncation, and MITM during key exchange. Mitigated by SIGMA AKE (`X25519 + Ed25519 + HMAC`), Signal Double Ratchet (`AD || header` binding, `MAX_SKIP = 1000`, FIFO cap `2000`), and STREAM chunked file AEAD.
+- **Offline Storage Extraction & Tampering:** Read/write access to SQLite vault files at rest. Mitigated by OWASP Argon2id KEK derivation, AES-256-GCM encryption with row-bound AAD (`table|record_id|purpose`), `WAL`/`FULL`/`secure_delete=ON`, and POSIX `0600` permissions.
+- **Supply-Chain & CI Compromise:** Mutable GitHub Action tags or vulnerable PyPI packages. Mitigated by 40-character SHA pinning, `permissions: {}`, `uv.lock`, `zizmor`, Bandit, and `pip-audit`.
+
+### Out-of-Scope Adversaries
+- Compromised host OS kernel, root memory scraping, or physical hardware side channels.
+- Python's garbage collector may retain transient copies of immutable `bytes` objects prior to process exit; `ManagedKey.destroy()` provides best-effort in-place scrubbing of mutable `bytearray` buffers.
 
 ## Reporting a Vulnerability
-If you discover a vulnerability, please open a standard GitHub issue. Since this is an educational project, public disclosure is acceptable and encouraged for collaborative learning.
-
-## Cryptographic Guarantees & Limitations
-**This is an educational software laboratory. It has NOT been subjected to an independent, professional cryptographic audit.** 
-
-While it implements vetted algorithms (`AES-256-GCM`, `X25519`, `Ed25519`, `Argon2id`), you should **NOT** use this software to protect real-world, high-stakes sensitive data.
-
-### Known Limitations:
-1. **Memory Zeroization:** Python's memory manager and garbage collector make forensic memory zeroization impossible to guarantee. Extracting keys from RAM via a cold-boot attack remains a valid threat model.
-2. **Side-Channel Attacks:** This software does not implement extensive constant-time algorithms at the Python layer (relying entirely on the underlying `cryptography` C-bindings).
-3. **Out-of-Band (OOB) Authentication:** E2EE Identity verification assumes the user correctly scans and verifies the QR code out-of-band. If the OOB channel is compromised, MITM is possible.
+Please report suspected vulnerabilities privately via GitHub Security Advisories (`Security -> Advisories -> Report a vulnerability`) rather than opening a public issue. Reports receive an acknowledgement within 72 hours.

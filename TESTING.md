@@ -1,31 +1,14 @@
-# Testing & Validation Strategy
+# Testing & Verification Guide
 
-This project employs a comprehensive, multi-layered testing strategy (implemented in Milestone 28) to mathematically prove the integrity and stability of the entire cryptographic laboratory.
+All cryptographic, protocol, governance, storage, and UI components are verified through four complementary layers:
 
-## 1. Testing Categories
+1. **Known-Answer Tests (`tests/test_kat.py`):** Exact standardized vectors for NIST SP 800-38D (AES-256-GCM TC16), RFC 8439 (ChaCha20-Poly1305 §2.8.2), RFC 7748 (X25519 §6.1), RFC 8032 (Ed25519 TV1), RFC 5869 (HKDF-SHA256 TC1), and RFC 4231 (HMAC-SHA256 TC1–TC2).
+2. **Adversarial & Property-Based Suite (`tests/test_adversarial.py`):** Hypothesis AEAD fuzzing, STREAM chunk reorder/drop/duplication/truncation attacks, SIGMA AKE MITM/reflection/low-order-point attacks, Double Ratchet Forward Secrecy and 1-RTT Post-Compromise Security healing, QR forgery/replay, and SQLite Vault cross-row ciphertext substitution & SQLi tests.
+3. **Primitives, Governance & Disk I/O (`tests/test_governance_and_primitives.py`):** Config validation, nonce ceilings, prime ECDSA / RSA-3072 encrypted PKCS#8, atomic file encryption rollback, key lifecycle transitions, and live compliance audit/benchmarks.
+4. **Headless Streamlit UI (`tests/test_ui.py`):** Full 6-tab interaction suite via `streamlit.testing.v1.AppTest` and CLI launcher coverage.
 
-### Known-Answer Tests (KAT)
-Found in `tests/test_kat.py`. These tests validate our cryptographic wrapper implementations against strict NIST and RFC specifications. 
-- Verifies exact output matches for algorithms like SHA-256 and HMAC-SHA256 using official test vectors.
-
-### Property-Based Fuzzing
-Found in `tests/test_properties.py`. We utilize the `Hypothesis` library to generate massive, randomized permutations of inputs.
-- Tests dynamic bounds, malicious JSON rejection, and unicode AEAD round-trip guarantees.
-- Ensures the system handles malformed data gracefully without crashing or exposing secrets.
-
-### Integration & End-to-End (E2E) Testing
-Found across the `tests/` directory (e.g., `test_integration.py`).
-- Validates the end-to-end flow: `Identity Generation -> AKE -> Transmission -> Analysis`.
-- Ensures all Milestones (M1-M30) interact with each other seamlessly and maintain backward compatibility.
-
-### UI & Subprocess Testing
-Found in `tests/test_ui.py`. 
-- Validates Streamlit component rendering, status badge color mapping, and headless application startup to ensure no UI-level regressions occur.
-
-## 2. Test Execution
-
-### Running Tests Locally (CLI)
-To run the full test suite with coverage analysis, execute the following command in your terminal:
+Run the complete local verification suite:
 
 ```bash
-pytest tests/ -v --cov=core
+./scripts/verify_all.sh
+```

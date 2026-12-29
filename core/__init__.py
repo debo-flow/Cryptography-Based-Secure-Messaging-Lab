@@ -1,3 +1,0 @@
-"""
-Cryptographic Core Engine Package.
-"""

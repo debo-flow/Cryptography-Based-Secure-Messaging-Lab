@@ -1,0 +1,88 @@
+[build-system]
+requires = ["hatchling>=1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "secure-messaging-lab"
+version = "2.0.0"
+description = "Hardened applied cryptography and Signal-grade secure messaging laboratory."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [{ name = "Deborudra De" }]
+keywords = ["cryptography", "e2ee", "double-ratchet", "x25519", "ed25519", "aead", "argon2id"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Education",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security :: Cryptography",
+    "Typing :: Typed",
+]
+dependencies = [
+    "cryptography>=47.0.0,<52.0.0",
+    "pydantic>=2.14.0,<3.0.0",
+    "pydantic-settings>=2.16.0,<3.0.0",
+    "pillow>=11.1.0,<14.0.0",
+    "qrcode>=7.4",
+    "streamlit>=1.64.0,<2.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=6.0.0",
+    "hypothesis>=6.168.0",
+    "ruff>=0.17.6",
+    "mypy>=2.4.1",
+    "bandit>=1.8.0",
+    "pip-audit>=2.7.0",
+]
+
+[project.scripts]
+csml-lab = "secure_messaging_lab.ui.launcher:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/secure_messaging_lab"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "S", "UP", "SIM", "ARG", "C4"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "ARG"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+disallow_any_unimported = true
+pretty = true
+
+[[tool.mypy.overrides]]
+module = ["qrcode", "qrcode.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+
+[tool.coverage.run]
+source = ["src/secure_messaging_lab"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "raise NotImplementedError",
+]
